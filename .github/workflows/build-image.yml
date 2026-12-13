@@ -4,6 +4,11 @@ name: Build image
 on:
   workflow_call:
     inputs:
+      ref:
+        description: Git ref to build (defaults to the triggering commit)
+        required: false
+        type: string
+        default: ''
       tags:
         description: docker/metadata-action tag rules
         required: true
@@ -48,6 +53,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Read bundled Trivy version from Dockerfile
         id: trivy

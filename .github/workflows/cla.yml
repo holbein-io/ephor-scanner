@@ -28,3 +28,5 @@ jobs:
           path-to-document: "https://github.com/${{ github.repository }}/blob/main/CLA.md"
           branch: "main"
           allowlist: "dependabot[bot],renovate[bot],github-actions[bot],holbein-release-bot[bot]"
+          # The release PR must stay unlocked: release-please comments on it after merge.
+          lock-pullrequest-aftermerge: false
