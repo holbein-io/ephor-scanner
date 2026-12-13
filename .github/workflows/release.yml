@@ -3,10 +3,16 @@ name: Release
 # release-please keeps a release PR open on main. Merging it tags vX.Y.Z and creates the
 # GitHub Release; the jobs below then publish the image and the Helm chart for that version.
 # Everything runs in this one workflow because tags created with GITHUB_TOKEN do not
-# trigger other workflows.
+# trigger other workflows. Run it manually with a tag to republish that release's artifacts.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to republish (e.g. v0.3.0)
+        required: true
+        type: string
 
 concurrency:
   group: release
@@ -23,26 +29,38 @@ jobs:
       contents: write
       pull-requests: write
     outputs:
-      created: ${{ steps.rp.outputs.release_created }}
-      tag: ${{ steps.rp.outputs.tag_name }}
-      version: ${{ steps.rp.outputs.version }}
+      created: ${{ inputs.tag != '' || steps.rp.outputs.release_created == 'true' }}
+      tag: ${{ inputs.tag || steps.rp.outputs.tag_name }}
+      version: ${{ steps.republish.outputs.version || steps.rp.outputs.version }}
     steps:
       # Release PRs opened with GITHUB_TOKEN do not trigger CI, so the required checks on
       # main would never report. A GitHub App token avoids that. Configure the app via the
       # RELEASE_APP_ID variable and RELEASE_APP_PRIVATE_KEY secret; falls back to GITHUB_TOKEN.
       - uses: actions/create-github-app-token@v2
         id: app-token
-        if: vars.RELEASE_APP_ID != ''
+        if: github.event_name == 'push' && vars.RELEASE_APP_ID != ''
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
 
       - uses: googleapis/release-please-action@v4
         id: rp
+        if: github.event_name == 'push'
         with:
           token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      - name: Check release to republish
+        id: republish
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release view "$TAG" > /dev/null
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
   image:
     name: Release image
@@ -54,6 +72,7 @@ jobs:
       packages: write
       id-token: write
     with:
+      ref: ${{ needs.release-please.outputs.tag }}
       version: ${{ needs.release-please.outputs.version }}
       tags: |
         type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag }}
@@ -104,7 +123,7 @@ jobs:
           IMAGE: ghcr.io/${{ github.repository }}
           CHART: oci://ghcr.io/${{ github.repository_owner }}/charts/ephor-scanner
         run: |
-          gh release view "$TAG" --json body --jq .body > notes.md
+          gh release view "$TAG" --json body --jq .body | sed '/^## Artifacts$/,$d' > notes.md
           cat >> notes.md <<EOF
 
           ## Artifacts
