@@ -3,7 +3,8 @@ name: PR Title
 # PRs are squash-merged with the PR title as the commit message, and release-please builds
 # versions and the changelog from those messages. So the title must be a Conventional Commit.
 on:
-  pull_request_target:
+  pull_request:
+    branches: [main]
     types: [opened, edited, reopened, synchronize]
 
 permissions:
