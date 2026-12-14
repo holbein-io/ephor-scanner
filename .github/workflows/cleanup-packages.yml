@@ -1,11 +1,18 @@
 name: Cleanup packages
 
+# ghcr-cleanup-action treats platform, attestation and signature manifests as part of
+# their image; deleting "untagged" versions directly would break tagged multi-arch images.
 on:
   pull_request:
     types: [closed]
   schedule:
     - cron: '0 0 * * 0'
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only log what would be deleted
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,33 +24,22 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Delete PR tag via API
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PACKAGE_NAME="${{ github.repository }}"
-          PR_TAG="pr-${{ github.event.pull_request.number }}"
-          gh api \
-            -H "Accept: application/vnd.github+json" \
-            "/orgs/${{ github.repository_owner }}/packages/container/${PACKAGE_NAME}/versions" \
-            --paginate \
-            --jq ".[] | select(.metadata.container.tags[] == \"${PR_TAG}\") | .id" \
-          | while read -r VERSION_ID; do
-              echo "Deleting version $VERSION_ID (tag: $PR_TAG)"
-              gh api \
-                --method DELETE \
-                "/orgs/${{ github.repository_owner }}/packages/container/${PACKAGE_NAME}/versions/${VERSION_ID}"
-            done
-        continue-on-error: true
+      - uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          packages: ephor-scanner
+          delete-tags: pr-${{ github.event.pull_request.number }}
 
   cleanup-old-versions:
     name: Cleanup old versions
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/delete-package-versions@v5
+      - uses: dataaxiom/ghcr-cleanup-action@v1
         with:
-          package-name: ephor-scanner
-          package-type: container
-          min-versions-to-keep: 10
-          delete-only-untagged-versions: true
+          packages: ephor-scanner
+          delete-tags: pr-*,sha-*
+          older-than: 30 days
+          delete-untagged: true
+          delete-orphaned-images: true
+          validate: true
+          dry-run: ${{ inputs.dry-run || false }}
