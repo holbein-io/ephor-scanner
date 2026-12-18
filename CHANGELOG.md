@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/holbein-io/ephor-scanner/compare/v0.3.0...v0.4.0) (2026-12-18)
+
+
+### Features
+
+* **chart:** add registry credentials for scanned images ([#13](https://github.com/holbein-io/ephor-scanner/issues/13)) ([b5b924f](https://github.com/holbein-io/ephor-scanner/commit/b5b924ffb1169a380f2a2022bbd2c8f3e521af47))
+
 ## [0.3.0](https://github.com/holbein-io/ephor-scanner/compare/v0.2.0...v0.3.0) (2026-11-19)
 
 
