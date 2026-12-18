@@ -7,6 +7,11 @@ image:
 # -- Image pull secrets for private registries
 imagePullSecrets: []
 
+# -- Registry credentials Trivy uses to pull the images it scans
+registryAuth:
+  # -- Existing kubernetes.io/dockerconfigjson secret, mounted as Trivy's docker config
+  existingSecret: ""
+
 # -- Override the release name
 nameOverride: ""
 fullnameOverride: ""
