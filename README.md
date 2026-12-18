@@ -104,6 +104,7 @@ Key values for the Helm chart at `deploy/helm/ephor-scanner/`:
 | `scan.severity` | `CRITICAL,HIGH,MEDIUM,LOW` | Severity filter passed to Trivy |
 | `trivy.cacheMode` | `ephemeral` | Layer cache reuse: `ephemeral`, `shared`, or `redis` |
 | `trivy.cacheBackend` | `""` | Cache backend URL; only rendered when `trivy.cacheMode` is `redis` |
+| `registryAuth.existingSecret` | `""` | `kubernetes.io/dockerconfigjson` secret with credentials for the scanned images' registries |
 | `sbom.enabled` | `false` | Generate an SBOM per image |
 | `sbom.format` | `cyclonedx` | SBOM format: `cyclonedx` or `spdx-json` |
 | `cache.enabled` | `true` | Persist Trivy DB across runs via PVC |
@@ -113,6 +114,19 @@ Key values for the Helm chart at `deploy/helm/ephor-scanner/`:
 | `resources.limits.memory` | `512Mi` | Memory limit |
 
 See `deploy/helm/ephor-scanner/values.yaml` for the full list of configurable values.
+
+## Registry Credentials
+
+Trivy pulls the scanned images from their registries. For private registries, or to avoid Docker Hub's anonymous pull limit, point the chart at a `kubernetes.io/dockerconfigjson` secret in the release namespace:
+
+```bash
+kubectl create secret docker-registry registry-creds \
+  --docker-server=https://index.docker.io/v1/ --docker-username=<user> --docker-password=<token>
+
+helm upgrade ephor-scanner ./deploy/helm/ephor-scanner --set registryAuth.existingSecret=registry-creds
+```
+
+The secret is mounted read-only as Trivy's `config.json` (`DOCKER_CONFIG`). Without the chart, set `DOCKER_CONFIG` to a directory containing a `config.json`.
 
 ## SBOM Generation
 

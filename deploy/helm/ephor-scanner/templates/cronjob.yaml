@@ -39,9 +39,19 @@ spec:
                     name: {{ include "ephor-scanner.fullname" . }}
                 - secretRef:
                     name: {{ include "ephor-scanner.fullname" . }}
+              {{- if .Values.registryAuth.existingSecret }}
+              env:
+                - name: DOCKER_CONFIG
+                  value: /etc/ephor-scanner/docker
+              {{- end }}
               volumeMounts:
                 - name: trivy-cache
                   mountPath: {{ .Values.trivy.cacheDir }}
+                {{- if .Values.registryAuth.existingSecret }}
+                - name: registry-auth
+                  mountPath: /etc/ephor-scanner/docker
+                  readOnly: true
+                {{- end }}
               {{- with .Values.resources }}
               resources:
                 {{- toYaml . | nindent 16 }}
@@ -54,6 +64,14 @@ spec:
               {{- else }}
               emptyDir: {}
               {{- end }}
+            {{- if .Values.registryAuth.existingSecret }}
+            - name: registry-auth
+              secret:
+                secretName: {{ .Values.registryAuth.existingSecret }}
+                items:
+                  - key: .dockerconfigjson
+                    path: config.json
+            {{- end }}
           {{- with .Values.nodeSelector }}
           nodeSelector:
             {{- toYaml . | nindent 12 }}
